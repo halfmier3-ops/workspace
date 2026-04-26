@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>タスク管理</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      padding: 24px 16px;
+      color: #1a1a2e;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      margin-bottom: 24px;
+      color: #2c3e50;
+    }
+
+    .container { max-width: 720px; margin: 0 auto; }
+
+    /* Add form */
+    .add-form {
+      background: #fff;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      margin-bottom: 24px;
+    }
+
+    .add-form h2 { font-size: 0.95rem; color: #555; margin-bottom: 14px; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 130px 110px;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    input[type="text"], input[type="date"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #dde;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+      background: #fafafa;
+    }
+
+    input[type="text"]:focus, input[type="date"]:focus, select:focus {
+      border-color: #4e79e6;
+      background: #fff;
+    }
+
+    .btn-add {
+      width: 100%;
+      padding: 11px;
+      background: #4e79e6;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-add:hover { background: #3a62d0; }
+
+    /* Filters */
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 6px 16px;
+      border-radius: 20px;
+      border: 1.5px solid #dde;
+      background: #fff;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      color: #555;
+    }
+
+    .filter-btn.active, .filter-btn:hover {
+      background: #4e79e6;
+      border-color: #4e79e6;
+      color: #fff;
+    }
+
+    /* Summary */
+    .summary {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .summary-card {
+      flex: 1;
+      min-width: 100px;
+      background: #fff;
+      border-radius: 10px;
+      padding: 12px 16px;
+      text-align: center;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.07);
+    }
+
+    .summary-card .num { font-size: 1.6rem; font-weight: 700; }
+    .summary-card .label { font-size: 0.75rem; color: #888; margin-top: 2px; }
+    .summary-card.total .num { color: #4e79e6; }
+    .summary-card.done .num { color: #27ae60; }
+    .summary-card.overdue .num { color: #e74c3c; }
+
+    /* Task list */
+    .task-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .task-item {
+      background: #fff;
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.07);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: opacity 0.2s, transform 0.2s;
+      border-left: 4px solid transparent;
+    }
+
+    .task-item.priority-high   { border-left-color: #e74c3c; }
+    .task-item.priority-medium { border-left-color: #f39c12; }
+    .task-item.priority-low    { border-left-color: #27ae60; }
+    .task-item.done { opacity: 0.55; }
+    .task-item.done .task-title { text-decoration: line-through; color: #aaa; }
+
+    .task-check {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      border: 2px solid #ccc;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .task-item.done .task-check { background: #27ae60; border-color: #27ae60; }
+    .task-check::after { content: '✓'; color: #fff; font-size: 12px; display: none; }
+    .task-item.done .task-check::after { display: block; }
+
+    .task-body { flex: 1; min-width: 0; }
+    .task-title { font-size: 1rem; font-weight: 500; word-break: break-word; }
+
+    .task-meta {
+      display: flex; gap: 8px; margin-top: 5px; flex-wrap: wrap; align-items: center;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+
+    .badge-high   { background: #fde8e8; color: #c0392b; }
+    .badge-medium { background: #fef3e2; color: #d68910; }
+    .badge-low    { background: #e8f8f1; color: #1e8449; }
+
+    .due-date {
+      font-size: 0.78rem;
+      color: #888;
+      display: flex; align-items: center; gap: 3px;
+    }
+
+    .due-date.overdue { color: #e74c3c; font-weight: 600; }
+    .due-date.today   { color: #e67e22; font-weight: 600; }
+
+    .btn-delete {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #ccc;
+      font-size: 1.1rem;
+      padding: 4px;
+      border-radius: 6px;
+      transition: color 0.15s;
+      flex-shrink: 0;
+    }
+
+    .btn-delete:hover { color: #e74c3c; }
+
+    .empty {
+      text-align: center;
+      color: #bbb;
+      padding: 40px;
+      font-size: 0.95rem;
+    }
+
+    @media (max-width: 480px) {
+      .form-row { grid-template-columns: 1fr 1fr; }
+      .form-row input[type="text"] { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>📋 タスク管理</h1>
+
+  <!-- Summary -->
+  <div class="summary">
+    <div class="summary-card total"><div class="num" id="cnt-total">0</div><div class="label">全タスク</div></div>
+    <div class="summary-card done"><div class="num" id="cnt-done">0</div><div class="label">完了</div></div>
+    <div class="summary-card overdue"><div class="num" id="cnt-overdue">0</div><div class="label">期限超過</div></div>
+  </div>
+
+  <!-- Add form -->
+  <div class="add-form">
+    <h2>＋ 新しいタスク</h2>
+    <div class="form-row">
+      <input type="text" id="inp-title" placeholder="タスク名を入力..." />
+      <input type="date" id="inp-due" />
+      <select id="inp-priority">
+        <option value="medium">優先度：中</option>
+        <option value="high">優先度：高</option>
+        <option value="low">優先度：低</option>
+      </select>
+    </div>
+    <button class="btn-add" onclick="addTask()">追加</button>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters">
+    <button class="filter-btn active" data-filter="all" onclick="setFilter('all', this)">すべて</button>
+    <button class="filter-btn" data-filter="active" onclick="setFilter('active', this)">未完了</button>
+    <button class="filter-btn" data-filter="done" onclick="setFilter('done', this)">完了</button>
+    <button class="filter-btn" data-filter="high" onclick="setFilter('high', this)">優先度：高</button>
+    <button class="filter-btn" data-filter="overdue" onclick="setFilter('overdue', this)">期限超過</button>
+  </div>
+
+  <!-- Task list -->
+  <div class="task-list" id="task-list"></div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'tasks_v1';
+  let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let currentFilter = 'all';
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  }
+
+  function today() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function isOverdue(task) {
+    return !task.done && task.due && task.due < today();
+  }
+
+  function isToday(task) {
+    return task.due === today();
+  }
+
+  function addTask() {
+    const title = document.getElementById('inp-title').value.trim();
+    if (!title) {
+      document.getElementById('inp-title').focus();
+      return;
+    }
+    tasks.unshift({
+      id: Date.now(),
+      title,
+      due: document.getElementById('inp-due').value,
+      priority: document.getElementById('inp-priority').value,
+      done: false,
+      createdAt: new Date().toISOString()
+    });
+    document.getElementById('inp-title').value = '';
+    document.getElementById('inp-due').value = '';
+    document.getElementById('inp-priority').value = 'medium';
+    save();
+    render();
+  }
+
+  function toggleDone(id) {
+    const t = tasks.find(t => t.id === id);
+    if (t) { t.done = !t.done; save(); render(); }
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter(t => t.id !== id);
+    save();
+    render();
+  }
+
+  function setFilter(filter, btn) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  }
+
+  const priorityLabel = { high: '高', medium: '中', low: '低' };
+  const priorityOrder = { high: 0, medium: 1, low: 2 };
+
+  function filtered() {
+    return tasks.filter(t => {
+      if (currentFilter === 'active')  return !t.done;
+      if (currentFilter === 'done')    return t.done;
+      if (currentFilter === 'high')    return t.priority === 'high';
+      if (currentFilter === 'overdue') return isOverdue(t);
+      return true;
+    });
+  }
+
+  function render() {
+    const list = document.getElementById('task-list');
+    const items = filtered();
+
+    // Sort: undone first, then by priority, then by due date
+    items.sort((a, b) => {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      if (a.priority !== b.priority) return priorityOrder[a.priority] - priorityOrder[b.priority];
+      if (a.due && b.due) return a.due.localeCompare(b.due);
+      return a.due ? -1 : 1;
+    });
+
+    if (items.length === 0) {
+      list.innerHTML = '<div class="empty">タスクがありません</div>';
+    } else {
+      list.innerHTML = items.map(t => {
+        const overdue = isOverdue(t);
+        const todayFlag = isToday(t);
+        const dueStr = t.due
+          ? `<span class="due-date ${overdue ? 'overdue' : todayFlag ? 'today' : ''}">
+               📅 ${t.due.replace(/-/g, '/')}${overdue ? ' ⚠️' : todayFlag ? ' 今日' : ''}
+             </span>`
+          : '';
+        return `
+          <div class="task-item priority-${t.priority} ${t.done ? 'done' : ''}">
+            <div class="task-check" onclick="toggleDone(${t.id})"></div>
+            <div class="task-body">
+              <div class="task-title">${escHtml(t.title)}</div>
+              <div class="task-meta">
+                <span class="badge badge-${t.priority}">優先度：${priorityLabel[t.priority]}</span>
+                ${dueStr}
+              </div>
+            </div>
+            <button class="btn-delete" onclick="deleteTask(${t.id})" title="削除">✕</button>
+          </div>`;
+      }).join('');
+    }
+
+    // Summary counts
+    document.getElementById('cnt-total').textContent   = tasks.length;
+    document.getElementById('cnt-done').textContent    = tasks.filter(t => t.done).length;
+    document.getElementById('cnt-overdue').textContent = tasks.filter(isOverdue).length;
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // Enter key submits
+  document.getElementById('inp-title').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTask();
+  });
+
+  // Set default date to today
+  document.getElementById('inp-due').value = today();
+
+  render();
+</script>
+</body>
+</html>

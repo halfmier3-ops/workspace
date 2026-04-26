@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(\"/c/Program Files/moomoo/app/15.36.13508/PythonEnv/Python/python.exe\" -c \"import pandas; print\\('pandas available'\\)\")",
+      "Bash(soffice --headless --convert-to xlsx:calc8 business_cards.csv)",
+      "Bash(libreoffice --headless --convert-to xlsx:calc8 business_cards.csv)",
+      "Bash(gh auth *)",
+      "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\新しいフォルダー\" init)",
+      "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\新しいフォルダー\" add .)",
+      "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\新しいフォルダー\" commit -m \"first commit\")"
+    ]
+  }
+}
