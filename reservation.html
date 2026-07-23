@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>予約カレンダー</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
+    background: #f0f2f5;
+    min-height: 100vh;
+    padding: 24px 16px;
+    color: #1a1a2e;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    margin-bottom: 24px;
+    color: #2c3e50;
+  }
+
+  .container { max-width: 720px; margin: 0 auto; }
+
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+  }
+
+  .notice {
+    text-align: center;
+    color: #888;
+    padding: 60px 20px;
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+
+  /* Month nav */
+  .month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .month-nav .month-label { font-size: 1.1rem; font-weight: 700; color: #2c3e50; }
+
+  .nav-btn {
+    padding: 8px 14px;
+    border: 1.5px solid #dde;
+    background: #fff;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: #4e79e6;
+    transition: background 0.15s;
+  }
+
+  .nav-btn:hover { background: #eef2ff; }
+
+  /* Calendar grid */
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+
+  .cal-weekday {
+    text-align: center;
+    font-size: 0.75rem;
+    color: #888;
+    padding-bottom: 6px;
+    font-weight: 600;
+  }
+
+  .cal-day {
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    border: 1.5px solid #eee;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 0.85rem;
+    cursor: default;
+    background: #fafafa;
+  }
+
+  .cal-day.empty { border: none; background: none; }
+  .cal-day.past { color: #ccc; background: #f5f5f5; }
+
+  .cal-day.bookable { cursor: pointer; transition: transform 0.1s, box-shadow 0.15s; }
+  .cal-day.bookable:hover { transform: scale(1.05); box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+
+  .cal-day .day-num { font-weight: 700; }
+  .cal-day .day-status { font-size: 0.65rem; }
+
+  .cal-day.status-ok    { border-color: #27ae60; }
+  .cal-day.status-ok    .day-status { color: #1e8449; }
+  .cal-day.status-low   { border-color: #f39c12; }
+  .cal-day.status-low   .day-status { color: #d68910; }
+  .cal-day.status-full  { border-color: #e74c3c; background: #fdf1f0; }
+  .cal-day.status-full  .day-status { color: #c0392b; }
+  .cal-day.status-closed .day-status { color: #aaa; }
+
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 14px;
+    font-size: 0.75rem;
+    color: #888;
+  }
+
+  .legend span { display: flex; align-items: center; gap: 4px; }
+  .legend .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .legend .dot.ok { background: #27ae60; }
+  .legend .dot.low { background: #f39c12; }
+  .legend .dot.full { background: #e74c3c; }
+  .legend .dot.closed { background: #ccc; }
+
+  /* Modal */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 10;
+  }
+
+  .overlay.open { display: flex; }
+
+  .modal {
+    background: #fff;
+    border-radius: 14px;
+    padding: 24px;
+    width: 100%;
+    max-width: 380px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+
+  .modal h2 { font-size: 1.1rem; margin-bottom: 16px; color: #2c3e50; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 0.8rem; color: #666; margin-bottom: 5px; }
+
+  .field input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid #dde;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    outline: none;
+    background: #fafafa;
+  }
+
+  .field input:focus { border-color: #4e79e6; background: #fff; }
+
+  .modal-buttons { display: flex; gap: 10px; margin-top: 18px; }
+
+  .btn-primary, .btn-secondary {
+    flex: 1;
+    padding: 11px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .btn-primary { background: #4e79e6; color: #fff; }
+  .btn-primary:hover { background: #3a62d0; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-secondary { background: #eee; color: #555; }
+  .btn-secondary:hover { background: #ddd; }
+
+  .form-msg { margin-top: 12px; font-size: 0.85rem; text-align: center; min-height: 1.2em; }
+  .form-msg.error { color: #e74c3c; }
+  .form-msg.success { color: #27ae60; }
+
+  @media (max-width: 480px) {
+    .cal-day .day-status { font-size: 0.6rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📅 予約カレンダー</h1>
+
+  <div id="app">
+    <div class="notice">読み込み中...</div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modal-title">予約フォーム</h2>
+    <div class="field">
+      <label>お名前</label>
+      <input type="text" id="inp-name" placeholder="山田 太郎">
+    </div>
+    <div class="field">
+      <label>連絡先（電話番号 または メールアドレス）</label>
+      <input type="text" id="inp-contact" placeholder="090-1234-5678">
+    </div>
+    <div class="field">
+      <label>人数</label>
+      <input type="number" id="inp-people" min="1" max="20" value="1">
+    </div>
+    <div class="modal-buttons">
+      <button class="btn-secondary" id="btn-cancel">キャンセル</button>
+      <button class="btn-primary" id="btn-submit">予約する</button>
+    </div>
+    <div class="form-msg" id="form-msg"></div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="reservation-config.js"></script>
+<script>
+  const DEFAULT_LIMIT_FALLBACK = 10;
+
+  if (!firebaseConfig || firebaseConfig.apiKey === 'YOUR_API_KEY') {
+    document.getElementById('app').innerHTML =
+      '<div class="card notice">reservation-config.js に Firebase の設定を貼り付けてから開いてください。</div>';
+  } else {
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    let viewYear, viewMonth; // viewMonth: 0-11
+    {
+      const now = new Date();
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth();
+    }
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function dateStr(y, m, d) { return `${y}-${pad2(m + 1)}-${pad2(d)}`; }
+    function todayStr() {
+      const t = new Date();
+      return dateStr(t.getFullYear(), t.getMonth(), t.getDate());
+    }
+
+    function renderShell() {
+      document.getElementById('app').innerHTML = `
+        <div class="card">
+          <div class="month-nav">
+            <button class="nav-btn" id="btn-prev">‹ 前月</button>
+            <div class="month-label" id="month-label"></div>
+            <button class="nav-btn" id="btn-next">翌月 ›</button>
+          </div>
+          <div class="cal-grid" id="cal-grid"></div>
+          <div class="legend">
+            <span><span class="dot ok"></span>余裕あり</span>
+            <span><span class="dot low"></span>残りわずか</span>
+            <span><span class="dot full"></span>満席</span>
+            <span><span class="dot closed"></span>受付停止</span>
+          </div>
+        </div>
+      `;
+      document.getElementById('btn-prev').addEventListener('click', () => changeMonth(-1));
+      document.getElementById('btn-next').addEventListener('click', () => changeMonth(1));
+    }
+
+    function changeMonth(delta) {
+      viewMonth += delta;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      loadMonth();
+    }
+
+    async function loadMonth() {
+      const grid = document.getElementById('cal-grid');
+      const label = document.getElementById('month-label');
+      label.textContent = `${viewYear}年${viewMonth + 1}月`;
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#bbb;padding:20px;">読み込み中...</div>';
+
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
+      const startStr = dateStr(viewYear, viewMonth, 1);
+      const endStr = dateStr(viewYear, viewMonth, daysInMonth) + '';
+
+      const [defaultSnap, overrideSnaps, countSnaps] = await Promise.all([
+        db.collection('settings').doc('default').get(),
+        db.collection('capacityOverrides')
+          .where(firebase.firestore.FieldPath.documentId(), '>=', startStr)
+          .where(firebase.firestore.FieldPath.documentId(), '<=', endStr)
+          .get(),
+        db.collection('dailyCounts')
+          .where(firebase.firestore.FieldPath.documentId(), '>=', startStr)
+          .where(firebase.firestore.FieldPath.documentId(), '<=', endStr)
+          .get()
+      ]);
+
+      const defaultLimit = defaultSnap.exists ? (defaultSnap.data().limit ?? DEFAULT_LIMIT_FALLBACK) : DEFAULT_LIMIT_FALLBACK;
+      const overrides = {};
+      overrideSnaps.forEach(d => { overrides[d.id] = d.data().limit; });
+      const counts = {};
+      countSnaps.forEach(d => { counts[d.id] = d.data().count || 0; });
+
+      const weekdays = ['日','月','火','水','木','金','土'];
+      let html = weekdays.map(w => `<div class="cal-weekday">${w}</div>`).join('');
+
+      for (let i = 0; i < firstWeekday; i++) html += '<div class="cal-day empty"></div>';
+
+      const today = todayStr();
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ds = dateStr(viewYear, viewMonth, d);
+        const limit = Object.prototype.hasOwnProperty.call(overrides, ds) ? overrides[ds] : defaultLimit;
+        const count = counts[ds] || 0;
+        const remaining = limit - count;
+        const isPast = ds < today;
+
+        let statusClass, statusText, bookable;
+        if (isPast) {
+          statusClass = 'past'; statusText = ''; bookable = false;
+        } else if (limit <= 0) {
+          statusClass = 'status-closed'; statusText = '受付停止'; bookable = false;
+        } else if (remaining <= 0) {
+          statusClass = 'status-full'; statusText = '満席'; bookable = false;
+        } else if (remaining <= Math.max(1, Math.ceil(limit * 0.2))) {
+          statusClass = 'status-low'; statusText = `残り${remaining}`; bookable = true;
+        } else {
+          statusClass = 'status-ok'; statusText = `残り${remaining}`; bookable = true;
+        }
+
+        html += `<div class="cal-day ${statusClass} ${bookable ? 'bookable' : ''}"
+                    data-date="${ds}" data-remaining="${remaining}">
+                    <div class="day-num">${d}</div>
+                    <div class="day-status">${statusText}</div>
+                  </div>`;
+      }
+
+      grid.innerHTML = html;
+
+      grid.querySelectorAll('.cal-day.bookable').forEach(el => {
+        el.addEventListener('click', () => openModal(el.dataset.date, Number(el.dataset.remaining)));
+      });
+    }
+
+    let currentDate = null;
+    let currentRemaining = 0;
+    const overlay = document.getElementById('overlay');
+    const modalTitle = document.getElementById('modal-title');
+    const inpName = document.getElementById('inp-name');
+    const inpContact = document.getElementById('inp-contact');
+    const inpPeople = document.getElementById('inp-people');
+    const formMsg = document.getElementById('form-msg');
+    const btnSubmit = document.getElementById('btn-submit');
+
+    function openModal(ds, remaining) {
+      currentDate = ds;
+      currentRemaining = remaining;
+      modalTitle.textContent = `${ds} の予約`;
+      inpName.value = '';
+      inpContact.value = '';
+      inpPeople.value = 1;
+      inpPeople.max = remaining;
+      formMsg.textContent = '';
+      formMsg.className = 'form-msg';
+      btnSubmit.disabled = false;
+      overlay.classList.add('open');
+    }
+
+    function closeModal() {
+      overlay.classList.remove('open');
+      currentDate = null;
+    }
+
+    document.getElementById('btn-cancel').addEventListener('click', closeModal);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+
+    btnSubmit.addEventListener('click', async () => {
+      const name = inpName.value.trim();
+      const contact = inpContact.value.trim();
+      const people = parseInt(inpPeople.value, 10);
+
+      if (!name) { showMsg('お名前を入力してください', true); return; }
+      if (!contact) { showMsg('連絡先を入力してください', true); return; }
+      if (!people || people < 1 || people > 20) { showMsg('人数は1〜20で入力してください', true); return; }
+
+      btnSubmit.disabled = true;
+      showMsg('送信中...', false);
+
+      try {
+        await createReservation(currentDate, name, contact, people);
+        showMsg('予約が完了しました！', false, true);
+        await loadMonth();
+        setTimeout(closeModal, 1200);
+      } catch (e) {
+        showMsg(e.message || '予約に失敗しました。もう一度お試しください', true);
+        btnSubmit.disabled = false;
+      }
+    });
+
+    function showMsg(text, isError, isSuccess) {
+      formMsg.textContent = text;
+      formMsg.className = 'form-msg' + (isError ? ' error' : isSuccess ? ' success' : '');
+    }
+
+    async function createReservation(ds, name, contact, people) {
+      const resRef = db.collection('reservations').doc();
+      const countRef = db.collection('dailyCounts').doc(ds);
+      const overrideRef = db.collection('capacityOverrides').doc(ds);
+      const defaultRef = db.collection('settings').doc('default');
+
+      await db.runTransaction(async (tx) => {
+        const countSnap = await tx.get(countRef);
+        const overrideSnap = await tx.get(overrideRef);
+        const defaultSnap = await tx.get(defaultRef);
+
+        const currentCount = countSnap.exists ? (countSnap.data().count || 0) : 0;
+        const defaultLimit = defaultSnap.exists ? (defaultSnap.data().limit ?? DEFAULT_LIMIT_FALLBACK) : DEFAULT_LIMIT_FALLBACK;
+        const limit = overrideSnap.exists ? overrideSnap.data().limit : defaultLimit;
+
+        if (limit <= 0) throw new Error('この日は受付を停止しています');
+        if (currentCount + people > limit) throw new Error('満席です。他の日をお選びください');
+
+        tx.set(resRef, {
+          date: ds,
+          name,
+          contact,
+          people,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        tx.set(countRef, { count: currentCount + people }, { merge: true });
+      });
+    }
+
+    renderShell();
+    loadMonth();
+  }
+</script>
+</body>
+</html>

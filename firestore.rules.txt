@@ -1,0 +1,45 @@
+// Firebase コンソール → Firestore Database → 「ルール」タブに
+// このファイルの中身をそのまま貼り付けて「公開」してください。
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // デフォルトの1日あたり上限人数（管理者のみ書き込み可）
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // 日別の上限人数の上書き設定（管理者のみ書き込み可）
+    match /capacityOverrides/{date} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // 日別の予約済み人数の集計（お客さんの予約時にも更新されるため公開書き込み可、
+    // 型と範囲のみ検証。取り消しは管理者のみ）
+    match /dailyCounts/{date} {
+      allow read: if true;
+      allow create, update: if request.resource.data.count is int
+                             && request.resource.data.count >= 0;
+      allow delete: if request.auth != null;
+    }
+
+    // 予約データ（お客さんが作成可能。一覧の閲覧・変更・削除は管理者のみ）
+    match /reservations/{id} {
+      allow read, update, delete: if request.auth != null;
+      allow create: if request.resource.data.name is string
+                    && request.resource.data.name.size() > 0
+                    && request.resource.data.name.size() <= 50
+                    && request.resource.data.contact is string
+                    && request.resource.data.contact.size() > 0
+                    && request.resource.data.contact.size() <= 100
+                    && request.resource.data.date is string
+                    && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                    && request.resource.data.people is int
+                    && request.resource.data.people > 0
+                    && request.resource.data.people <= 20;
+    }
+  }
+}
