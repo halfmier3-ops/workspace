@@ -7,7 +7,19 @@
       "Bash(gh auth *)",
       "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\新しいフォルダー\" init)",
       "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\新しいフォルダー\" add .)",
-      "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\新しいフォルダー\" commit -m \"first commit\")"
+      "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\新しいフォルダー\" commit -m \"first commit\")",
+      "Bash(gh api *)",
+      "Bash(xargs curl *)",
+      "Bash(curl -sL \"https://raw.githubusercontent.com/takpfive/claude-code-course-materials-2026-04/main/Skills/pptx_michikusa/michikusa.pptx\" -o michikusa.pptx)",
+      "Bash(curl -sL \"https://raw.githubusercontent.com/takpfive/claude-code-course-materials-2026-04/main/Skills/pptx_michikusa/michikusa_intro.pptx\" -o michikusa_intro.pptx)",
+      "Bash(curl -sL \"https://raw.githubusercontent.com/takpfive/claude-code-course-materials-2026-04/main/Skills/pptx_michikusa/michikusa.potx\" -o michikusa.potx)",
+      "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\cloude code\\\\.claude\\\\worktrees\\\\sad-wozniak-7d89d2\" status)",
+      "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\cloude code\\\\.claude\\\\worktrees\\\\sad-wozniak-7d89d2\" log --oneline -5)",
+      "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\cloude code\\\\.claude\\\\worktrees\\\\sad-wozniak-7d89d2\" diff .claude/settings.local.json)",
+      "Bash(git -C \"C:\\\\Users\\\\kamik\\\\OneDrive\\\\Desktop\\\\cloude code\\\\.claude\\\\worktrees\\\\sad-wozniak-7d89d2\" remote -v)",
+      "Bash(gh repo *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)"
     ]
   }
 }
