@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>英単語帳</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
+    background: #f0f2f5;
+    min-height: 100vh;
+    padding: 24px 16px;
+    color: #1a1a2e;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    margin-bottom: 20px;
+    color: #2c3e50;
+  }
+
+  .container { max-width: 640px; margin: 0 auto; }
+
+  /* Summary */
+  .summary { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+
+  .summary-card {
+    flex: 1;
+    min-width: 90px;
+    background: #fff;
+    border-radius: 10px;
+    padding: 12px 16px;
+    text-align: center;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.07);
+  }
+
+  .summary-card .num { font-size: 1.6rem; font-weight: 700; }
+  .summary-card .label { font-size: 0.75rem; color: #888; margin-top: 2px; }
+  .summary-card.total .num { color: #4e79e6; }
+  .summary-card.weak .num { color: #e74c3c; }
+  .summary-card.archived .num { color: #888; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+
+  .tab-btn {
+    flex: 1;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1.5px solid #dde;
+    background: #fff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: #555;
+    transition: all 0.15s;
+  }
+
+  .tab-btn.active { background: #4e79e6; border-color: #4e79e6; color: #fff; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Add form */
+  .add-form {
+    background: #fff;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    margin-bottom: 24px;
+  }
+
+  .add-form h2 { font-size: 0.95rem; color: #555; margin-bottom: 14px; }
+
+  .form-row { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+
+  input[type="text"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid #dde;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+    background: #fafafa;
+  }
+
+  input[type="text"]:focus { border-color: #4e79e6; background: #fff; }
+
+  .hint { font-size: 0.75rem; color: #999; margin-top: -4px; margin-bottom: 4px; }
+
+  .btn-add {
+    width: 100%;
+    padding: 11px;
+    background: #4e79e6;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .btn-add:hover { background: #3a62d0; }
+
+  /* Card list */
+  .card-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .word-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.07);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-left: 4px solid transparent;
+  }
+
+  .word-card.weak { border-left-color: #e74c3c; }
+  .word-card.ok { border-left-color: #27ae60; }
+
+  .word-body { flex: 1; min-width: 0; }
+  .word-en { font-size: 1.05rem; font-weight: 600; word-break: break-word; }
+  .word-meaning { font-size: 0.82rem; color: #888; margin-top: 3px; }
+
+  .word-meta { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+
+  .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+  .badge-wrong { background: #fde8e8; color: #c0392b; }
+  .badge-correct { background: #e8f8f1; color: #1e8449; }
+
+  .word-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+
+  .btn-small {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1.5px solid #dde;
+    background: #fff;
+    font-size: 0.78rem;
+    cursor: pointer;
+    color: #555;
+    white-space: nowrap;
+  }
+
+  .btn-small:hover { background: #f5f5f5; }
+  .btn-small.archive:hover { background: #eaf3ff; border-color: #4e79e6; color: #4e79e6; }
+  .btn-small.delete:hover { background: #fde8e8; border-color: #e74c3c; color: #e74c3c; }
+  .btn-small.restore:hover { background: #eafaf0; border-color: #27ae60; color: #27ae60; }
+
+  .empty { text-align: center; color: #bbb; padding: 40px; font-size: 0.95rem; }
+
+  /* Quiz */
+  .quiz-box {
+    background: #fff;
+    border-radius: 14px;
+    padding: 28px 22px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    text-align: center;
+  }
+
+  .quiz-word {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #2c3e50;
+    margin-bottom: 6px;
+    word-break: break-word;
+  }
+
+  .quiz-sub { font-size: 0.8rem; color: #999; margin-bottom: 20px; }
+
+  .quiz-input-row { display: flex; gap: 8px; margin-bottom: 14px; }
+
+  .quiz-input-row input[type="text"] { flex: 1; }
+
+  .btn-mic {
+    width: 46px;
+    flex-shrink: 0;
+    border: 1.5px solid #dde;
+    background: #fafafa;
+    border-radius: 8px;
+    font-size: 1.2rem;
+    cursor: pointer;
+  }
+
+  .btn-mic.listening { background: #fde8e8; border-color: #e74c3c; }
+
+  .quiz-actions { display: flex; gap: 10px; }
+
+  .btn-check {
+    flex: 1;
+    padding: 11px;
+    background: #4e79e6;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .btn-check:hover { background: #3a62d0; }
+
+  .btn-skip {
+    padding: 11px 16px;
+    background: #fff;
+    color: #888;
+    border: 1.5px solid #dde;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  .quiz-result {
+    margin-top: 16px;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 0.92rem;
+    display: none;
+  }
+
+  .quiz-result.show { display: block; }
+  .quiz-result.correct { background: #e8f8f1; color: #1e8449; }
+  .quiz-result.wrong { background: #fde8e8; color: #c0392b; }
+
+  .quiz-result .next-hint { display: block; margin-top: 10px; font-size: 0.8rem; color: inherit; opacity: 0.8; }
+
+  .quiz-done-actions { margin-top: 14px; }
+
+  .quiz-empty { color: #999; font-size: 0.95rem; padding: 20px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📚 英単語帳</h1>
+
+  <!-- Summary -->
+  <div class="summary">
+    <div class="summary-card total"><div class="num" id="cnt-total">0</div><div class="label">登録数</div></div>
+    <div class="summary-card weak"><div class="num" id="cnt-weak">0</div><div class="label">苦手</div></div>
+    <div class="summary-card archived"><div class="num" id="cnt-archived">0</div><div class="label">アーカイブ済み</div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="quiz" onclick="setTab('quiz', this)">✏️ テスト</button>
+    <button class="tab-btn" data-tab="list" onclick="setTab('list', this)">📋 一覧</button>
+    <button class="tab-btn" data-tab="archive" onclick="setTab('archive', this)">🗂 アーカイブ</button>
+  </div>
+
+  <!-- Quiz panel -->
+  <div class="panel active" id="panel-quiz">
+    <div class="quiz-box" id="quiz-box"></div>
+  </div>
+
+  <!-- List panel -->
+  <div class="panel" id="panel-list">
+    <div class="add-form">
+      <h2>＋ 新しい単語・表現を登録</h2>
+      <div class="form-row">
+        <input type="text" id="inp-en" placeholder="英単語・表現（例: procrastinate）" />
+        <input type="text" id="inp-meaning" placeholder="意味・答え（複数可、/ で区切る 例: 先延ばしにする/後回しにする）" />
+      </div>
+      <div class="hint">正誤判定に使うので、意味は正確に入力してください</div>
+      <button class="btn-add" onclick="addWord()">登録</button>
+    </div>
+    <div class="card-list" id="list-active"></div>
+  </div>
+
+  <!-- Archive panel -->
+  <div class="panel" id="panel-archive">
+    <div class="card-list" id="list-archived"></div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'vocab_cards_v1';
+  let cards = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let currentTab = 'quiz';
+  let currentQuizCard = null;
+  let recognizing = false;
+  let recognition = null;
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function normalize(s) {
+    return String(s).trim().toLowerCase()
+      .replace(/[　]/g, ' ')
+      .replace(/\s+/g, ' ');
+  }
+
+  function answerVariants(meaning) {
+    return meaning.split('/').map(s => normalize(s)).filter(Boolean);
+  }
+
+  function setTab(tab, btn) {
+    currentTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + tab).classList.add('active');
+    if (tab === 'quiz') startQuiz();
+    render();
+  }
+
+  function addWord() {
+    const en = document.getElementById('inp-en').value.trim();
+    const meaning = document.getElementById('inp-meaning').value.trim();
+    if (!en || !meaning) {
+      document.getElementById(en ? 'inp-meaning' : 'inp-en').focus();
+      return;
+    }
+    cards.unshift({
+      id: Date.now(),
+      en,
+      meaning,
+      wrongCount: 0,
+      correctCount: 0,
+      streak: 0,
+      archived: false,
+      createdAt: new Date().toISOString()
+    });
+    document.getElementById('inp-en').value = '';
+    document.getElementById('inp-meaning').value = '';
+    document.getElementById('inp-en').focus();
+    save();
+    render();
+  }
+
+  function archiveWord(id) {
+    const c = cards.find(c => c.id === id);
+    if (c) { c.archived = true; save(); render(); if (currentTab === 'quiz') startQuiz(); }
+  }
+
+  function restoreWord(id) {
+    const c = cards.find(c => c.id === id);
+    if (c) { c.archived = false; c.streak = 0; save(); render(); }
+  }
+
+  function deleteWord(id) {
+    cards = cards.filter(c => c.id !== id);
+    save();
+    render();
+    if (currentTab === 'quiz') startQuiz();
+  }
+
+  function activeCards() { return cards.filter(c => !c.archived); }
+  function archivedCards() { return cards.filter(c => c.archived); }
+
+  function pickQuizCard() {
+    const pool = activeCards();
+    if (pool.length === 0) return null;
+    // Weight toward words with more wrong answers (weak words appear more often)
+    const weighted = [];
+    pool.forEach(c => {
+      const weight = 1 + c.wrongCount * 2;
+      for (let i = 0; i < weight; i++) weighted.push(c);
+    });
+    return weighted[Math.floor(Math.random() * weighted.length)];
+  }
+
+  function startQuiz() {
+    currentQuizCard = pickQuizCard();
+    renderQuizBox();
+  }
+
+  function renderQuizBox() {
+    const box = document.getElementById('quiz-box');
+    if (!currentQuizCard) {
+      box.innerHTML = `<div class="quiz-empty">出題できる単語がありません。<br>「一覧」タブから単語を登録してください。</div>`;
+      return;
+    }
+    const c = currentQuizCard;
+    const micSupported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    box.innerHTML = `
+      <div class="quiz-word">${escHtml(c.en)}</div>
+      <div class="quiz-sub">この単語・表現の意味を入力するか、マイクで話してください</div>
+      <div class="quiz-input-row">
+        <input type="text" id="quiz-answer" placeholder="意味を入力..." autocomplete="off" />
+        ${micSupported ? `<button class="btn-mic" id="btn-mic" onclick="toggleMic()" title="マイクで回答">🎤</button>` : ''}
+      </div>
+      <div class="quiz-actions">
+        <button class="btn-check" onclick="checkAnswer()">判定する</button>
+        <button class="btn-skip" onclick="startQuiz()">次へ</button>
+      </div>
+      <div class="quiz-result" id="quiz-result"></div>
+    `;
+    const input = document.getElementById('quiz-answer');
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') checkAnswer(); });
+    input.focus();
+  }
+
+  function checkAnswer() {
+    const c = currentQuizCard;
+    if (!c) return;
+    const input = document.getElementById('quiz-answer');
+    const userAnswer = normalize(input.value);
+    const resultEl = document.getElementById('quiz-result');
+    if (!userAnswer) { input.focus(); return; }
+
+    const variants = answerVariants(c.meaning);
+    const isCorrect = variants.some(v => v === userAnswer || (v.length > 1 && (v.includes(userAnswer) || userAnswer.includes(v))));
+
+    if (isCorrect) {
+      c.correctCount++;
+      c.streak++;
+      resultEl.className = 'quiz-result show correct';
+      let extra = '';
+      if (c.streak >= 3) {
+        extra = `<span class="next-hint">3回連続正解です。「一覧」からアーカイブしてもいいかもしれません。</span>`;
+      }
+      resultEl.innerHTML = `✅ 正解！（答え: ${escHtml(c.meaning)}）${extra}`;
+    } else {
+      c.wrongCount++;
+      c.streak = 0;
+      resultEl.className = 'quiz-result show wrong';
+      resultEl.innerHTML = `❌ 不正解。正しい答え: <strong>${escHtml(c.meaning)}</strong>`;
+    }
+    save();
+    render();
+
+    setTimeout(startQuiz, isCorrect ? 900 : 1800);
+  }
+
+  function toggleMic() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    const micBtn = document.getElementById('btn-mic');
+    if (recognizing) {
+      recognition && recognition.stop();
+      return;
+    }
+    recognition = new SR();
+    recognition.lang = 'ja-JP';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      recognizing = true;
+      micBtn.classList.add('listening');
+    };
+    recognition.onend = () => {
+      recognizing = false;
+      const btn = document.getElementById('btn-mic');
+      if (btn) btn.classList.remove('listening');
+    };
+    recognition.onerror = () => {
+      recognizing = false;
+      const btn = document.getElementById('btn-mic');
+      if (btn) btn.classList.remove('listening');
+    };
+    recognition.onresult = (event) => {
+      const text = event.results[0][0].transcript;
+      const input = document.getElementById('quiz-answer');
+      if (input) input.value = text;
+    };
+    recognition.start();
+  }
+
+  function renderWordCard(c, isArchived) {
+    const cls = isArchived ? '' : (c.wrongCount > 0 ? 'weak' : (c.correctCount > 0 ? 'ok' : ''));
+    const actions = isArchived
+      ? `<button class="btn-small restore" onclick="restoreWord(${c.id})">復元</button>
+         <button class="btn-small delete" onclick="deleteWord(${c.id})">削除</button>`
+      : `<button class="btn-small archive" onclick="archiveWord(${c.id})">アーカイブ</button>
+         <button class="btn-small delete" onclick="deleteWord(${c.id})">削除</button>`;
+    return `
+      <div class="word-card ${cls}">
+        <div class="word-body">
+          <div class="word-en">${escHtml(c.en)}</div>
+          <div class="word-meaning">${escHtml(c.meaning)}</div>
+          <div class="word-meta">
+            ${c.wrongCount > 0 ? `<span class="badge badge-wrong">不正解 ${c.wrongCount}</span>` : ''}
+            ${c.correctCount > 0 ? `<span class="badge badge-correct">正解 ${c.correctCount}</span>` : ''}
+          </div>
+        </div>
+        <div class="word-actions">${actions}</div>
+      </div>`;
+  }
+
+  function render() {
+    const active = activeCards().sort((a, b) => {
+      if (b.wrongCount !== a.wrongCount) return b.wrongCount - a.wrongCount;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+    const archived = archivedCards().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    const listActive = document.getElementById('list-active');
+    listActive.innerHTML = active.length
+      ? active.map(c => renderWordCard(c, false)).join('')
+      : '<div class="empty">登録された単語がありません</div>';
+
+    const listArchived = document.getElementById('list-archived');
+    listArchived.innerHTML = archived.length
+      ? archived.map(c => renderWordCard(c, true)).join('')
+      : '<div class="empty">アーカイブされた単語はありません</div>';
+
+    document.getElementById('cnt-total').textContent = active.length;
+    document.getElementById('cnt-weak').textContent = active.filter(c => c.wrongCount > 0).length;
+    document.getElementById('cnt-archived').textContent = archived.length;
+  }
+
+  document.getElementById('inp-en').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('inp-meaning').focus();
+  });
+  document.getElementById('inp-meaning').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addWord();
+  });
+
+  render();
+  startQuiz();
+</script>
+</body>
+</html>
