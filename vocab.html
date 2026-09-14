@@ -144,6 +144,29 @@
 
   textarea:focus { border-color: #4e79e6; background: #fff; }
 
+  input[type="file"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px dashed #dde;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    background: #fafafa;
+  }
+
+  .ocr-words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+  .ocr-word-chip {
+    padding: 6px 12px;
+    border-radius: 16px;
+    border: 1.5px solid #dde;
+    background: #fafafa;
+    font-size: 0.85rem;
+    cursor: pointer;
+    color: #444;
+  }
+
+  .ocr-word-chip:hover { background: #eaf3ff; border-color: #4e79e6; color: #4e79e6; }
+
   /* Card list */
   .card-list { display: flex; flex-direction: column; gap: 10px; }
 
@@ -317,6 +340,14 @@
         <textarea id="bulk-text" rows="5" placeholder="procrastinate,先延ばしにする&#10;ubiquitous,どこにでもある/普遍的な"></textarea>
         <button class="btn-add" onclick="bulkAddWords()">まとめて登録する</button>
       </div>
+
+      <button class="bulk-toggle" id="ocr-toggle" onclick="toggleOcr()">📷 写真から読み込む（OCR）</button>
+      <div class="bulk-panel" id="ocr-panel" hidden>
+        <div class="hint">印刷された文字の写真がおすすめです（手書きは精度が低くなります）。初回はライブラリのダウンロードのためネット接続が必要です。</div>
+        <input type="file" accept="image/*" capture="environment" id="ocr-file" onchange="handleOcrFile(event)" />
+        <div id="ocr-status" class="hint" style="margin-top:8px;"></div>
+        <div class="ocr-words" id="ocr-words"></div>
+      </div>
     </div>
     <div class="card-list" id="list-active"></div>
   </div>
@@ -327,6 +358,7 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
   const STORAGE_KEY = 'vocab_cards_v1';
   let cards = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -601,6 +633,78 @@
   });
   document.getElementById('inp-meaning').addEventListener('keydown', e => {
     if (e.key === 'Enter') addWord();
+  });
+
+  const OCR_STOPWORDS = new Set(['the','and','for','are','was','were','that','this','with','from','have','has','had','not','but','you','your','they','their','she','his','her','its','will','would','can','could','should','do','does','did','been','there','these','those','than','also','into','about','more','most','some','such','yes','who','how','what','when','where','which']);
+
+  let ocrWorker = null;
+
+  function toggleOcr() {
+    const panel = document.getElementById('ocr-panel');
+    panel.hidden = !panel.hidden;
+  }
+
+  function extractCandidateWords(text) {
+    const matches = text.match(/[A-Za-z][A-Za-z'-]{1,}/g) || [];
+    const seen = new Set();
+    const out = [];
+    matches.forEach(w => {
+      const lw = w.toLowerCase();
+      if (lw.length < 3 || OCR_STOPWORDS.has(lw) || seen.has(lw)) return;
+      seen.add(lw);
+      out.push(lw);
+    });
+    return out.slice(0, 80);
+  }
+
+  function pickOcrWord(word) {
+    document.getElementById('inp-en').value = word;
+    document.getElementById('inp-meaning').value = '';
+    document.getElementById('inp-en').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('inp-meaning').focus();
+  }
+
+  async function handleOcrFile(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    const statusEl = document.getElementById('ocr-status');
+    const wordsEl = document.getElementById('ocr-words');
+    wordsEl.innerHTML = '';
+
+    if (typeof Tesseract === 'undefined') {
+      statusEl.textContent = 'OCRライブラリの読み込みに失敗しました。ネット接続を確認してください。';
+      return;
+    }
+
+    statusEl.textContent = '準備中...';
+    try {
+      if (!ocrWorker) {
+        ocrWorker = await Tesseract.createWorker('eng', 1, {
+          logger: m => {
+            if (m.status && typeof m.progress === 'number') {
+              statusEl.textContent = `${m.status}... ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+      }
+      statusEl.textContent = '画像を解析中...';
+      const { data: { text } } = await ocrWorker.recognize(file);
+      const words = extractCandidateWords(text);
+      if (words.length === 0) {
+        statusEl.textContent = '文字を検出できませんでした。別の写真でお試しください。';
+        return;
+      }
+      statusEl.textContent = `${words.length}件の単語候補を検出しました。タップすると登録欄に入力されます。`;
+      wordsEl.innerHTML = words.map(w => `<button type="button" class="ocr-word-chip" data-word="${escHtml(w)}">${escHtml(w)}</button>`).join('');
+    } catch (err) {
+      statusEl.textContent = '読み取りに失敗しました: ' + (err && err.message ? err.message : err);
+    }
+  }
+
+  document.getElementById('ocr-words').addEventListener('click', e => {
+    const btn = e.target.closest('.ocr-word-chip');
+    if (btn) pickOcrWord(btn.dataset.word);
   });
 
   if (window.SpeechRecognition || window.webkitSpeechRecognition) {
