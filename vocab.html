@@ -109,6 +109,41 @@
 
   .btn-add:hover { background: #3a62d0; }
 
+  .input-mic-row { display: flex; gap: 8px; }
+  .input-mic-row input[type="text"] { flex: 1; }
+
+  /* Bulk add */
+  .bulk-toggle {
+    width: 100%;
+    padding: 10px;
+    background: #fafafa;
+    color: #555;
+    border: 1.5px dashed #dde;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+
+  .bulk-toggle:hover { background: #f0f4ff; border-color: #4e79e6; color: #4e79e6; }
+
+  .bulk-panel { margin-top: 12px; }
+
+  textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid #dde;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    outline: none;
+    resize: vertical;
+    background: #fafafa;
+    margin-bottom: 8px;
+  }
+
+  textarea:focus { border-color: #4e79e6; background: #fff; }
+
   /* Card list */
   .card-list { display: flex; flex-direction: column; gap: 10px; }
 
@@ -264,11 +299,24 @@
     <div class="add-form">
       <h2>＋ 新しい単語・表現を登録</h2>
       <div class="form-row">
-        <input type="text" id="inp-en" placeholder="英単語・表現（例: procrastinate）" />
-        <input type="text" id="inp-meaning" placeholder="意味・答え（複数可、/ で区切る 例: 先延ばしにする/後回しにする）" />
+        <div class="input-mic-row">
+          <input type="text" id="inp-en" placeholder="英単語・表現（例: procrastinate）" />
+          <button class="btn-mic" id="btn-mic-en" onclick="startMic('inp-en', 'btn-mic-en', 'en-US')" title="マイクで英単語を入力" hidden>🎤</button>
+        </div>
+        <div class="input-mic-row">
+          <input type="text" id="inp-meaning" placeholder="意味・答え（複数可、/ で区切る 例: 先延ばしにする/後回しにする）" />
+          <button class="btn-mic" id="btn-mic-meaning" onclick="startMic('inp-meaning', 'btn-mic-meaning', 'ja-JP')" title="マイクで意味を入力" hidden>🎤</button>
+        </div>
       </div>
       <div class="hint">正誤判定に使うので、意味は正確に入力してください</div>
       <button class="btn-add" onclick="addWord()">登録</button>
+
+      <button class="bulk-toggle" id="bulk-toggle" onclick="toggleBulk()">📋 まとめて登録（複数の単語を一度に）</button>
+      <div class="bulk-panel" id="bulk-panel" hidden>
+        <div class="hint">1行に1つ、「英単語,意味」の形式で入力してください（意味の複数候補は / で区切り）<br>例: procrastinate,先延ばしにする / ubiquitous,どこにでもある</div>
+        <textarea id="bulk-text" rows="5" placeholder="procrastinate,先延ばしにする&#10;ubiquitous,どこにでもある/普遍的な"></textarea>
+        <button class="btn-add" onclick="bulkAddWords()">まとめて登録する</button>
+      </div>
     </div>
     <div class="card-list" id="list-active"></div>
   </div>
@@ -435,38 +483,74 @@
   }
 
   function toggleMic() {
+    startMic('quiz-answer', 'btn-mic', 'ja-JP');
+  }
+
+  function startMic(inputId, btnId, lang) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
-    const micBtn = document.getElementById('btn-mic');
+    const micBtn = document.getElementById(btnId);
     if (recognizing) {
       recognition && recognition.stop();
       return;
     }
     recognition = new SR();
-    recognition.lang = 'ja-JP';
+    recognition.lang = lang;
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
       recognizing = true;
-      micBtn.classList.add('listening');
+      if (micBtn) micBtn.classList.add('listening');
     };
     recognition.onend = () => {
       recognizing = false;
-      const btn = document.getElementById('btn-mic');
-      if (btn) btn.classList.remove('listening');
+      if (micBtn) micBtn.classList.remove('listening');
     };
     recognition.onerror = () => {
       recognizing = false;
-      const btn = document.getElementById('btn-mic');
-      if (btn) btn.classList.remove('listening');
+      if (micBtn) micBtn.classList.remove('listening');
     };
     recognition.onresult = (event) => {
       const text = event.results[0][0].transcript;
-      const input = document.getElementById('quiz-answer');
+      const input = document.getElementById(inputId);
       if (input) input.value = text;
     };
     recognition.start();
+  }
+
+  function toggleBulk() {
+    const panel = document.getElementById('bulk-panel');
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) document.getElementById('bulk-text').focus();
+  }
+
+  function bulkAddWords() {
+    const text = document.getElementById('bulk-text').value;
+    const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+    let added = 0, skipped = 0;
+    lines.forEach(line => {
+      const m = line.match(/^(.+?)[,\t](.+)$/);
+      if (!m) { skipped++; return; }
+      const en = m[1].trim();
+      const meaning = m[2].trim();
+      if (!en || !meaning) { skipped++; return; }
+      cards.unshift({
+        id: Date.now() + Math.random(),
+        en,
+        meaning,
+        wrongCount: 0,
+        correctCount: 0,
+        streak: 0,
+        archived: false,
+        createdAt: new Date().toISOString()
+      });
+      added++;
+    });
+    document.getElementById('bulk-text').value = '';
+    save();
+    render();
+    alert(`${added}件登録しました${skipped ? `（${skipped}件は「英単語,意味」の形式ではないためスキップしました）` : ''}`);
   }
 
   function renderWordCard(c, isArchived) {
@@ -518,6 +602,11 @@
   document.getElementById('inp-meaning').addEventListener('keydown', e => {
     if (e.key === 'Enter') addWord();
   });
+
+  if (window.SpeechRecognition || window.webkitSpeechRecognition) {
+    document.getElementById('btn-mic-en').hidden = false;
+    document.getElementById('btn-mic-meaning').hidden = false;
+  }
 
   render();
   startQuiz();
