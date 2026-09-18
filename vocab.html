@@ -26,6 +26,17 @@
 
   .container { max-width: 640px; margin: 0 auto; }
 
+  .storage-warning {
+    background: #fff3cd;
+    color: #856404;
+    border: 1.5px solid #ffe08a;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.8rem;
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+
   /* Summary */
   .summary { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
 
@@ -298,6 +309,10 @@
 <div class="container">
   <h1>📚 英単語帳</h1>
 
+  <div class="storage-warning" id="storage-warning" hidden>
+    ⚠️ このブラウザでは保存機能が使えないため、登録した内容はページを閉じると消えてしまいます。
+  </div>
+
   <!-- Summary -->
   <div class="summary">
     <div class="summary-card total"><div class="num" id="cnt-total">0</div><div class="label">登録数</div></div>
@@ -361,14 +376,31 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
   const STORAGE_KEY = 'vocab_cards_v1';
-  let cards = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let storageAvailable = true;
+  let cards = [];
+  try {
+    cards = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  } catch (e) {
+    storageAvailable = false;
+  }
+  if (!storageAvailable) showStorageWarning();
   let currentTab = 'quiz';
   let currentQuizCard = null;
   let recognizing = false;
   let recognition = null;
 
   function save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+    } catch (e) {
+      storageAvailable = false;
+      showStorageWarning();
+    }
+  }
+
+  function showStorageWarning() {
+    const el = document.getElementById('storage-warning');
+    if (el) el.hidden = false;
   }
 
   function escHtml(s) {
